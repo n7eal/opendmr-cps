@@ -12,6 +12,7 @@ import * as TH from './themes.js';
 import * as BOOT from './boot_image.js';
 import * as UT from './user_tones.js';
 import * as DL from './dstar_lists.js';
+import * as PK from './p25_keys.js';
 import * as TG from './tg_more.js';
 
 export const MODES = ['FM', 'DMR', 'P25', 'NXDN', 'M17', 'YSF', 'D-STAR', 'TETRA', 'AM', 'USB', 'LSB'];
@@ -383,6 +384,9 @@ export class Codeplug {
         this.dstarContacts = DL.readContacts(contactsBlock ?
             img.subarray(contactsBlock.data, contactsBlock.data + contactsBlock.length) : null);
         this.dstarContactsRead = JSON.stringify(this.dstarContacts);
+        const keysBlock = this.findCustomBlock(PK.TYPE);
+        this.p25Keys = PK.read(keysBlock ? img.subarray(keysBlock.data, keysBlock.data + keysBlock.length) : null);
+        this.p25KeysRead = JSON.stringify(this.p25Keys);
         const tonesBlock = this.findCustomBlock(UT.BLOCK_TYPE);
         this.userTones = UT.read((tonesBlock && tonesBlock.length === UT.BLOCK_LENGTH) ?
             img.subarray(tonesBlock.data, tonesBlock.data + UT.BLOCK_LENGTH) : null);
@@ -547,6 +551,8 @@ export class Codeplug {
             eco: !(raw[38] & FLAG1_NO_ECO),
             forceDmo: (raw[38] & FLAG1_FORCE_DMO) !== 0,
             dmrId: optionalId,       // 0: the radio's
+            p25Key: (mode === 'P25' && !optionalId && !(raw[38] & FLAG1_OPTIONAL_DMR_ID) && raw[41] === PK.ALGID_AES256) ?
+                ((raw[39] << 8) | raw[40]) : 0, // P25 only: the ID of the key it transmits with, 0: in clear
             step: STEPS_HZ[(raw[54] >> 4) % STEPS_HZ.length],
             taTx1: (raw[48] >> TA_TX_TS1_SHIFT) & 0x03, // TA_TX index
             taTx2: (raw[48] >> TA_TX_TS2_SHIFT) & 0x03,
@@ -559,6 +565,8 @@ export class Codeplug {
 
     writeChannel(ch, at = L.channelAddress(ch.number)) {
         const raw = ch.raw ?? Codeplug.newChannelBytes();
+        const wasP25 = raw[24] !== 0 && raw[37] === OPENDMR_MODE_P25;
+        const p25Key = (ch.mode === 'P25') ? (ch.p25Key || 0) : 0; // in the bytes of the channel's DMR ID: before it
         writeName(raw, 0, 16, ch.name);
         setU32(raw, 16, toBcd(Math.round(ch.rx / 10)));
         setU32(raw, 20, toBcd(Math.round(ch.tx / 10)));
@@ -601,7 +609,7 @@ export class Codeplug {
         raw[55] = ch.squelch;
         raw[38] = (raw[38] & ~(FLAG1_NO_BEEP | FLAG1_NO_ECO | FLAG1_FORCE_DMO | FLAG1_OPTIONAL_DMR_ID |
             FLAG1_USE_LOCATION)) | (ch.beep ? 0 : FLAG1_NO_BEEP) | (ch.eco ? 0 : FLAG1_NO_ECO) |
-            (ch.forceDmo ? FLAG1_FORCE_DMO : 0) | (ch.dmrId ? FLAG1_OPTIONAL_DMR_ID : 0) |
+            (ch.forceDmo ? FLAG1_FORCE_DMO : 0) | ((ch.dmrId && !p25Key) ? FLAG1_OPTIONAL_DMR_ID : 0) |
             (ch.useLocation ? FLAG1_USE_LOCATION : 0);
         raw[48] = (raw[48] & 0xF0) | ((ch.taTx1 & 0x03) << TA_TX_TS1_SHIFT) | ((ch.taTx2 & 0x03) << TA_TX_TS2_SHIFT);
         // the place: written only when changed (the bytes as another CPS left them otherwise)
@@ -613,10 +621,16 @@ export class Codeplug {
             const lon = degreesToFixed24(ch.longitude);
             [raw[30], raw[31], raw[36]] = [lon & 0xFF, (lon >> 8) & 0xFF, (lon >> 16) & 0xFF];
         }
-        if (ch.dmrId) {
+        if (p25Key) { // as codeplug_set_p25_key()
+            raw[39] = p25Key >> 8;
+            raw[40] = p25Key & 0xFF;
+            raw[41] = PK.ALGID_AES256;
+        } else if (ch.dmrId) {
             raw[39] = (ch.dmrId >> 16) & 0xFF;
             raw[40] = (ch.dmrId >> 8) & 0xFF;
             raw[41] = ch.dmrId & 0xFF;
+        } else if ((wasP25 || ch.mode === 'P25') && raw[41] === PK.ALGID_AES256) { // its key taken off
+            [raw[39], raw[40], raw[41]] = [0x00, 0x16, 0x00]; // as newChannelBytes()
         }
         const stepIndex = Math.max(0, STEPS_HZ.indexOf(ch.step));
         raw[54] = (raw[54] & 0x0F) | (stepIndex << 4);
@@ -641,7 +655,7 @@ export class Codeplug {
             number, name: 'CH' + number, mode: 'FM', rx: 145500000, tx: 145500000, rxTone: '', txTone: '',
             power: 0, tot: 0, colourCode: 1, nac: P25_NAC_DEFAULT, ran: NXDN_RAN_DEFAULT, can: 0, dgid: 0, dstarRepeater: false, dstarRepeaterNumber: 0, timeslot: 1, contact: 0, rxGroup: 0, aprs: 0, wide: true,
             rxOnly: false, p25Trunk: false, nxdn96: false, ysfVw: false, zoneSkip: false, allSkip: false, vox: false, squelch: 0, beep: true, eco: true,
-            forceDmo: false, dmrId: 0, step: 12500, taTx1: 0, taTx2: 0, latitude: null, longitude: null,
+            forceDmo: false, dmrId: 0, p25Key: 0, step: 12500, taTx1: 0, taTx2: 0, latitude: null, longitude: null,
             useLocation: false, raw: null,
         };
     }
@@ -843,6 +857,9 @@ export class Codeplug {
         if (JSON.stringify(this.dstarContacts) !== this.dstarContactsRead) {
             out.push({type: DL.CONTACTS_TYPE, length: DL.CONTACTS_LENGTH});
         }
+        if (JSON.stringify(this.p25Keys) !== this.p25KeysRead) {
+            out.push({type: PK.TYPE, length: PK.LENGTH});
+        }
         if (this.tgMorePending()) {
             out.push({type: TG.TYPE, length: TG.LENGTH});
         }
@@ -901,6 +918,10 @@ export class Codeplug {
         if (JSON.stringify(this.dstarContacts) !== this.dstarContactsRead) {
             this.storeCustomBlock(DL.CONTACTS_TYPE, DL.writeContacts(this.dstarContacts), 'D-STAR contacts');
             this.dstarContactsRead = JSON.stringify(this.dstarContacts);
+        }
+        if (JSON.stringify(this.p25Keys) !== this.p25KeysRead) { // the last one deleted: written too, all 0
+            this.storeCustomBlock(PK.TYPE, PK.write(this.p25Keys), 'P25 keys');
+            this.p25KeysRead = JSON.stringify(this.p25Keys);
         }
         if (this.tgMorePending()) { // no block made while no list is longer than 32, unless one was there
             this.storeCustomBlock(TG.TYPE, TG.writeMore(this.rxGroups), 'TG lists over 32');

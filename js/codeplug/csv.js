@@ -1,7 +1,7 @@
 // The codeplug as CSV files, in the OpenGD77 CPS's format (its File > CSV export: Channels.csv, Zones.csv,
 // Contacts.csv, TG_Lists.csv, APRS.csv; the same headers and values), so its files import here as they are, and a list
 // from another CPS can be edited into them by hand or in a spreadsheet. What OpenDMR has more is in columns added at
-// the end of Channels.csv (NAC, Step, Force DMO, RAN, CAN, DG-ID, P25 Trunk, D-STAR Repeater) and in more Channel Type
+// the end of Channels.csv (NAC, Step, Force DMO, RAN, CAN, DG-ID, P25 Trunk, D-STAR Repeater, NXDN Rate, YSF Voice, P25 Key ID) and in more Channel Type
 // values (AM, USB, LSB, P25, NXDN, M17, YSF, D-STAR, TETRA).
 // docs/csv.md describes the files.
 //
@@ -18,6 +18,7 @@ import {MODES, POWER_LEVELS, STEPS_HZ, P25_NAC_DEFAULT, NXDN_RAN_DEFAULT, NXDN_R
     toneFromCodeplug, toneToCodeplug, frequencyValid, DCS} from './codeplug.js';
 import * as L from './layout.js';
 import * as TG from './tg_more.js';
+import * as PK from './p25_keys.js';
 import * as gb from '../gb2312.js';
 
 export const FILES = {
@@ -135,7 +136,7 @@ const CHANNEL_HEADER = ['Channel Number', 'Channel Name', 'Channel Type', 'Rx Fr
     'Bandwidth (kHz)', 'Colour Code', 'Timeslot', 'Contact', 'TG List', 'DMR ID', 'TS1_TA_Tx', 'TS2_TA_Tx ID',
     'RX Tone', 'TX Tone', 'Squelch', 'Power', 'Rx Only', 'Zone Skip', 'All Skip', 'TOT', 'VOX', 'No Beep', 'No Eco',
     'APRS', 'Latitude', 'Longitude', 'Use Location',
-    'NAC', 'Step (kHz)', 'Force DMO', 'RAN', 'CAN', 'DG-ID', 'P25 Trunk', 'D-STAR Repeater', 'NXDN Rate', 'YSF Voice']; // OpenDMR's
+    'NAC', 'Step (kHz)', 'Force DMO', 'RAN', 'CAN', 'DG-ID', 'P25 Trunk', 'D-STAR Repeater', 'NXDN Rate', 'YSF Voice', 'P25 Key ID']; // OpenDMR's
 
 function squelchText(sql) {
     if (sql === 0) {
@@ -176,6 +177,7 @@ function channelRow(ch, cp) {
         ch.mode === 'D-STAR' ? yesNo(ch.dstarRepeater) : '',
         ch.mode === 'NXDN' ? (ch.nxdn96 ? '96' : '48') : '',
         ch.mode === 'YSF' ? (ch.ysfVw ? 'VW' : 'DN') : '',
+        ch.mode === 'P25' ? (ch.p25Key || 'None') : '', // the ID only: no key goes into a CSV file
     ];
 }
 
@@ -708,6 +710,20 @@ export function importCsv(cp, files, {replace = false, newChannel}) {
             ch.dstarRepeater = (ch.mode === 'D-STAR') && bool(r.cell('D-STAR Repeater'));
             ch.nxdn96 = (ch.mode === 'NXDN') && (r.cell('NXDN Rate').trim() === '96'); // '48' or missing: NXDN48
             ch.ysfVw = (ch.mode === 'YSF') && (r.cell('YSF Voice').trim().toUpperCase() === 'VW'); // 'DN' or missing: DN
+            const kid = r.cell('P25 Key ID');
+            if (ch.mode !== 'P25') {
+                ch.p25Key = 0;
+            } else if (!r.has('P25 Key ID')) { // a file from before: an encrypted channel doesn't become a clear one unnoticed
+                ch.p25Key = (old?.mode === 'P25' && old.p25Key) || 0;
+                if (ch.p25Key) {
+                    ctx.warn(`no "P25 Key ID" column: channel ${n} keeps its key ${ch.p25Key}`);
+                }
+            } else if (kid !== '' && kid.toLowerCase() !== 'none') {
+                ch.p25Key = PK.parseKid(kid) ?? fail(`P25 Key ID "${kid}" is not 1 - ${PK.KID_MAX}`);
+                if (!cp.p25Keys?.some((k) => k.kid === ch.p25Key)) {
+                    ctx.warn(`P25 Key ID ${ch.p25Key} is not in the codeplug's keys: the channel will not transmit`);
+                }
+            }
             imported.push(ch);
         });
         sameNames(imported, tables.channels.file, report);

@@ -1,5 +1,13 @@
 # Changelog / 版本记录
 
+## Unreleased
+
+- **P25 encryption (AES-256)**: up to 32 keys with their key IDs (General page), and which of them a P25 channel
+  transmits with (Channels page, Encryption; CSV column `P25 Key ID`, the ID only). Needs a firmware with P25
+  encryption: another one transmits these channels in clear.
+  **P25 加密（AES-256）**：最多 32 个带 ID 的密钥（常规页），P25 信道可选其中一个发射（信道页的“加密”；CSV 的
+  `P25 Key ID` 列只有 ID）。需要支持 P25 加密的固件：其他固件在这些信道上用明话发射。
+
 ## 0.15.2 (2026-12-27)
 
 Goes with OpenDMR 0.13.2. 配合 OpenDMR 0.13.2。

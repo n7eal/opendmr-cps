@@ -73,6 +73,7 @@
 | DG-ID | **OpenDMR**：YSF 的 DG-ID，0 - 99，空 = 0（发射用；接收不过滤） |
 | P25 Trunk | **OpenDMR**：P25 信道是集群的控制信道（Yes / No，空 = No）：电台跟随它的话音信道分配，不在它上面发射；别的模式留空 |
 | D-STAR Repeater | **OpenDMR**：D-STAR 信道经中继 / 热点（Yes / No，空 = No：直通）；中继的呼号和模块在“常规”页的 D-STAR 里 |
+| P25 Key ID | **OpenDMR**：P25 信道发射用的 AES-256 密钥的 ID，1 – 65535（也可写十六进制 `0x04D2`），`None`：明话；别的模式留空。CSV 文件里没有密钥本身：密钥在常规页。没有这一列的文件不改变信道原有的密钥（替换时） |
 
 `Yes / No` 的列也接受 `True / False`、`1 / 0`。
 
