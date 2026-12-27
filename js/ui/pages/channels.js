@@ -7,6 +7,7 @@ import {button, check, el, field, iconButton, intRange, mhz, nameInput, pageHead
     valueInput} from '../dom.js';
 import {parseDegrees, showDegrees} from './aprs.js';
 import * as DL from '../../codeplug/dstar_lists.js';
+import * as PK from '../../codeplug/p25_keys.js';
 import {app, counts} from '../state.js';
 
 
@@ -18,6 +19,14 @@ function dstarRepeaterOptions() {
         ...app.codeplug.dstarRepeaters.map((r, i) => [i + 1, r]).filter(([, r]) => DL.repeaterUsable(r))
             .map(([n, r]) => [n, `${n}: ${r.call} ${r.module}`])];
 }
+
+// The AES-256 keys a P25 channel can transmit with (General, P25 keys); one it names that isn't there stays to be seen
+function p25KeyOptions(kid) {
+    const kids = app.codeplug.p25Keys.map((k) => k.kid).sort((a, b) => a - b);
+    return [[0, t('p25KeyNone')], ...kids.map((k) => [k, 'AES-256 · ' + PK.kidText(k)]),
+        ...((kid && !kids.includes(kid)) ? [[kid, PK.kidText(kid) + ' · ' + t('p25KeyMissing')]] : [])];
+}
+
 function contactName(index) {
     const c = app.codeplug.contacts.find((x) => x.index === index);
     return c ? c.name : '';
@@ -106,6 +115,12 @@ function channelEditor(ch, opts) {
                     return Number.isNaN(v) ? null : v;
                 }, (v) => v.toString(16).toUpperCase().padStart(3, '0') + (v === P25_NAC_ANY ? ' (' + t('nacAny') + ')' : '')))
                     : field(t('colourCode'), select([...Array(16).keys()].map((i) => [i, i]), ch.colourCode, (v) => set('colourCode')(+v))),
+                p25 ? field(t('p25Key'), select(p25KeyOptions(ch.p25Key), ch.p25Key || 0, (v) => {
+                    if (+v) {
+                        ch.dmrId = 0; // the same bytes (a DMR ID of its own, from when the channel was DMR)
+                    }
+                    set('p25Key')(+v);
+                }), {wide: true, help: 'helpP25Key'}) : null,
                 p25 ? check(t('p25Trunk'), ch.p25Trunk, set('p25Trunk'), 'helpP25Trunk') : null,
                 !dmr ? null : field(t('timeslot'), select([[1, 'TS1'], [2, 'TS2']], ch.timeslot, (v) => set('timeslot')(+v))),
                 (m17 || ysf || dstar) ? null : field(t(p25 ? 'talkgroup' : 'contact'), select([[0, t('none')], ...app.codeplug.contacts.map((c) => [c.index, `${c.name} · ${c.id}`])],
@@ -279,6 +294,7 @@ export function viewChannels(main) {
         el('td', {},
             ch.rxOnly ? el('span', {class: 'tag'}, t('rxOnly')) : null,
             (ch.mode === 'P25' && ch.p25Trunk) ? el('span', {class: 'tag'}, t('p25Trunk')) : null,
+            (ch.mode === 'P25' && ch.p25Key) ? el('span', {class: 'tag', title: t('p25Key')}, 'AES ' + ch.p25Key) : null,
             (ch.mode === 'NXDN' && ch.nxdn96) ? el('span', {class: 'tag'}, 'NXDN96') : null,
             (ch.mode === 'YSF' && ch.ysfVw) ? el('span', {class: 'tag'}, 'VW') : null,
             (ch.mode === 'FM' && ch.wide) ? el('span', {class: 'tag'}, '25k') : null));

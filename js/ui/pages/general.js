@@ -3,6 +3,7 @@
 import * as BOOT from '../../codeplug/boot_image.js';
 import * as UT from '../../codeplug/user_tones.js';
 import * as DL from '../../codeplug/dstar_lists.js';
+import * as PK from '../../codeplug/p25_keys.js';
 import {t} from '../../i18n.js';
 import {VERSION} from '../../version.js';
 import {button, check, el, field, iconButton, intRange, nameInput, pageHead, pickFiles, select, toast, valueInput} from '../dom.js';
@@ -210,6 +211,106 @@ function dstarContactsCard() {
             body)));
 }
 
+// P25's AES-256 keys (a custom data block): an ID and a key each, chosen by the P25 channels (Channels: Encryption);
+// a received call is decrypted with the key of its ID on any P25 channel. Hidden unless asked for; the row to add one
+// is taken with Add, once both are right
+function p25KeysCard() {
+    const list = app.codeplug.p25Keys;
+    const body = el('tbody');
+    const users = (kid) => [...app.codeplug.channels, ...app.codeplug.vfos].filter((ch) => ch.p25Key === kid);
+    let shown = false;
+    const kidInput = (kid) => narrow(el('input', {value: kid ? PK.kidText(kid) : '', placeholder: '1 / 0x0001',
+        spellcheck: false, autocomplete: 'off', title: t('p25KeyId')}), 8);
+    const keyInput = (key) => {
+        const input = el('input', {type: shown ? 'text' : 'password', value: key, placeholder: t('p25KeyHex'),
+            spellcheck: false, autocomplete: 'new-password', class: 'mono', title: t('p25KeyValue')});
+        return narrow(input, shown ? 42 : 5.5); // whole when shown (the table scrolls)
+    };
+    const refuse = (input, message) => {
+        input.classList.add('invalid');
+        toast(message);
+        return null;
+    };
+    const readKid = (input, own) => { // typed or as shown, with the hex after it
+        const kid = PK.parseKid(input.value.replace(/\s*\(.*\)\s*$/, ''));
+        if (!kid) {
+            return refuse(input, t('p25KeyBadId'));
+        }
+        return list.some((k) => k !== own && k.kid === kid) ? refuse(input, t('p25KeyTwice')) : kid;
+    };
+    const readKey = (input) => PK.parseKey(input.value) ?? refuse(input, t('p25KeyBad'));
+
+    const row = (k) => {
+        const id = kidInput(k.kid);
+        const key = keyInput(k.key);
+        id.addEventListener('change', () => {
+            const kid = readKid(id, k);
+            if (kid) {
+                users(k.kid).forEach((ch) => (ch.p25Key = kid)); // the channels go on with this key
+                k.kid = kid;
+                fill();
+                checkUnsaved();
+            }
+        });
+        key.addEventListener('change', () => {
+            const v = readKey(key);
+            if (v) {
+                k.key = v;
+                fill();
+                checkUnsaved();
+            }
+        });
+        return el('tr', {}, el('td', {}, id), el('td', {}, key),
+            el('td', {}, iconButton('trash', t('delete'), () => {
+                const n = users(k.kid).length;
+                if (n && !confirm(t('p25KeyDeleteUsed').replace('{n}', n))) {
+                    return;
+                }
+                list.splice(list.indexOf(k), 1);
+                fill();
+                checkUnsaved();
+            })));
+    };
+    const fill = () => {
+        const rows = list.map(row);
+        if (list.length < PK.KEYS_MAX) {
+            const id = kidInput(0);
+            const key = keyInput('');
+            rows.push(el('tr', {}, el('td', {}, id), el('td', {}, key), el('td', {})),
+                el('tr', {}, el('td', {colspan: 3}, button(t('p25KeyAdd'), 'plus', () => {
+                    id.classList.remove('invalid');
+                    key.classList.remove('invalid');
+                    const kid = readKid(id);
+                    const v = kid && readKey(key);
+                    if (v) {
+                        list.push({kid, key: v});
+                        fill();
+                        checkUnsaved();
+                    }
+                }), button(t('p25KeyRandom'), null, () => {
+                    key.value = PK.randomKey();
+                    key.classList.remove('invalid');
+                }, 'ghost'))));
+        }
+        body.replaceChildren(...rows);
+    };
+    fill();
+    return el('div', {class: 'card form-card'},
+        el('h3', {class: 'card-title'}, t('p25Keys')),
+        el('p', {class: 'muted'}, t('helpP25Keys')),
+        el('p', {class: 'muted'}, t('p25KeysWarning')),
+        check(t('p25KeysShow'), false, (v) => {
+            shown = v;
+            body.querySelectorAll('input.mono').forEach((i) => {
+                i.type = v ? 'text' : 'password';
+                i.style.width = v ? '42em' : '5.5em'; // whole when shown (the table scrolls)
+            });
+        }),
+        el('div', {class: 'table-wrap'}, el('table', {class: 'grid'},
+            el('thead', {}, el('tr', {}, [t('p25KeyId'), t('p25KeyValue'), ''].map((k) => el('th', {}, k)))),
+            body)));
+}
+
 // The user's tones (a custom data block, OpenDMR #364): each a list of Hz/ms notes; empty: the radio's built-in tone
 // (talk permit: none, then only DMR's start beep option). Heard here with Play, a preset to start from
 function userTonesCard() {
@@ -266,6 +367,7 @@ export function viewGeneral(main) {
             dstarCard(),
             dstarRepeatersCard(),
             dstarContactsCard(),
+            p25KeysCard(),
             bootImageCard(),
             userTonesCard(),
             el('div', {class: 'card form-card'},

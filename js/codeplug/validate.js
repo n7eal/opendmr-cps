@@ -1,6 +1,6 @@
 // Before a write (ui/radio.js writeRadio()): what the codeplug refers to that is not there, and frequencies the
 // radio can't use; shown for a review, the write can go on anyway. Errors: the radio can't receive on the channel
-// or its contact is gone; warnings: the rest. A channel that never transmits (Rx only, a P25 control channel) isn't
+// or its contact is gone, or it is encrypted and its key is not there (it would not transmit); warnings: the rest. A channel that never transmits (Rx only, a P25 control channel) isn't
 // checked for its Tx frequency. From the idea and the code of #40 (mvisions).
 import {frequencyCanTransmit, frequencyValid} from './codeplug.js';
 
@@ -20,6 +20,7 @@ export function validateCodeplug(cp) {
     const errors = [];
     const warnings = [];
     const contacts = new Set((cp.contacts ?? []).map((c) => c.index));
+    const p25Keys = new Set((cp.p25Keys ?? []).map((k) => k.kid));
     const channels = cp.channels ?? [];
 
     for (const ch of channels) {
@@ -36,11 +37,17 @@ export function validateCodeplug(cp) {
         if ((ch.mode === 'P25') && (!Number.isInteger(ch.nac) || (ch.nac < 0) || (ch.nac > 0xFFF))) {
             errors.push(issue('checkNac', {name}));
         }
+        if ((ch.mode === 'P25') && ch.p25Key && !p25Keys.has(ch.p25Key)) {
+            errors.push(issue('checkP25Key', {name, kid: ch.p25Key}));
+        }
     }
 
     for (const vfo of cp.vfos ?? []) { // the VFOs transmit to their contact too
         if (['DMR', 'P25', 'NXDN'].includes(vfo.mode) && vfo.contact && !contacts.has(vfo.contact)) {
             errors.push(issue('checkMissingContact', {name: `VFO ${'AB'[vfo.vfo] ?? ''}`.trim()}));
+        }
+        if ((vfo.mode === 'P25') && vfo.p25Key && !p25Keys.has(vfo.p25Key)) {
+            errors.push(issue('checkP25Key', {name: `VFO ${'AB'[vfo.vfo] ?? ''}`.trim(), kid: vfo.p25Key}));
         }
     }
 
