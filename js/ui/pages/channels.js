@@ -8,7 +8,7 @@ import {button, check, el, field, iconButton, intRange, mhz, nameInput, pageHead
 import {parseDegrees, showDegrees} from './aprs.js';
 import * as DL from '../../codeplug/dstar_lists.js';
 import * as PK from '../../codeplug/p25_keys.js';
-import {app, counts} from '../state.js';
+import {app, counts, radioSettings} from '../state.js';
 
 
 // A D-STAR channel's repeater (OpenDMR #592): the D-STAR settings' (General), or a place of the D-STAR repeaters list
@@ -38,9 +38,11 @@ function rxGroupName(number) {
 
 /* ---- the channel editor (channels and VFOs) ---- */
 
-// The radio's default power (Radio settings), null when its settings are not read
+// The default power (Radio settings) the radio has after a write, null when not known: the editor's settings are only
+// written when changed here, those of an opened file are not (OpenDMR #804)
 function defaultPower() {
-    return app.codeplug.settings.valid ? Math.min(app.codeplug.settings.get('txPower'), POWER_LEVELS.length - 1) + 1 : null;
+    const s = radioSettings();
+    return s?.valid ? Math.min(s.get('txPower'), POWER_LEVELS.length - 1) + 1 : null;
 }
 
 // The power of a channel or VFO: its own. 0 (written so before) follows the default power; a VFO shows it as its own,
@@ -71,7 +73,7 @@ function channelEditor(ch, opts) {
                 draw();
             }
         };
-        const tones = toneChoices().map((v) => [v, v === '' ? t('none') : v]);
+        const tones = (receive) => toneChoices(receive).map((v) => [v, v === '' ? t('none') : v]);
         const sections = [
             el('div', {class: 'section'}, el('h4', {}, t('secBasic')), el('div', {class: 'fields'},
                 opts.vfo ? null : field(t('name'), nameInput(ch.name, 16, set('name')), {wide: true}),
@@ -86,8 +88,8 @@ function channelEditor(ch, opts) {
                 })),
             )),
             analog ? el('div', {class: 'section'}, el('h4', {}, t('secAnalog')), el('div', {class: 'fields'},
-                field(t('rxTone'), select(tones, ch.rxTone, set('rxTone'))),
-                field(t('txTone'), select(tones, ch.txTone, set('txTone'))),
+                field(t('rxTone'), select(tones(true), ch.rxTone, set('rxTone'))),
+                field(t('txTone'), select(tones(false), ch.txTone, set('txTone'))),
                 ch.mode === 'FM' ? field(t('bandwidth'), select([[0, t('narrow')], [1, t('wideBw')]], ch.wide ? 1 : 0,
                     (v) => set('wide')(v === '1'))) : null,
                 field(t('squelch'), select([[0, t('fromRadio')], ...Array.from({length: 21}, (_, i) => [i + 1, (i * 5) + '%'])],

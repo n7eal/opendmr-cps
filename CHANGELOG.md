@@ -8,6 +8,16 @@
   **P25 加密（AES-256）**：最多 32 个带 ID 的密钥（常规页），P25 信道可选其中一个发射（信道页的“加密”；CSV 的
   `P25 Key ID` 列只有 ID）。需要支持 P25 加密的固件：其他固件在这些信道上用明话发射。
 
+## 0.15.3 (2026-12-28)
+
+Goes with OpenDMR 0.13.3. 配合 OpenDMR 0.13.3。
+
+- **1050 and 1750 Hz as the receive tone** of an FM channel: the radio stays quiet until that tone comes, for example
+  the alert tone of a NOAA weather channel. Use it with OpenDMR 0.13.3 or newer. An older CPS shows these tones as a
+  DCS code ([#118](https://github.com/va3bpf/opendmr-cps/pull/118), OpenDMR [#800](https://github.com/va3bpf/OpenDMR/issues/800)).
+  **FM 信道的接收音可以选 1050 和 1750 Hz**：平时静音，收到这个信号音才打开，比如 NOAA 天气频道的警报音。要配合
+  OpenDMR 0.13.3 或更新的版本；旧版写频软件会把它们显示成 DCS 码。
+
 ## 0.15.2 (2026-12-27)
 
 Goes with OpenDMR 0.13.2. 配合 OpenDMR 0.13.2。
