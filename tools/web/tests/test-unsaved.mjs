@@ -591,6 +591,69 @@ async function writeAnswered(label) {
     marks(false, false, 'nothing to send: cleared');
 }
 
+/* ---- the P25 keys: an opened file's against the radio's ---- */
+
+{
+    const key = (kid, c) => ({kid, key: c.repeat(64)});
+    const kids = () => new Codeplug(flash.slice()).p25Keys.map((k) => k.kid + k.key[0]).sort();
+    const setRadio = (list) => { // another CPS writes the radio's keys
+        const cp = new Codeplug(flash.slice());
+        cp.p25Keys = list;
+        cp.store();
+        flash.set(cp.img);
+    };
+    const fileOf = (list) => {
+        const cp = new Codeplug(flash.slice());
+        cp.p25Keys = list;
+        cp.store();
+        return new Blob([new TextEncoder().encode('OPENDMR-CPS 1\n'), cp.img]);
+    };
+    const quiet = async (why) => {
+        const asked = dialogs.length;
+        const done = writeRadio();
+        await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 3000))]);
+        assert.equal(dialogs.length, asked, why); // before waiting for an answer that never comes
+        await done;
+    };
+
+    await openFile(fileOf([key(1, 'A'), key(2, 'B')])); // a radio without keys: the bug, they were not sent
+    const before = flash.slice();
+    await writeAnswered(t('cancel'));
+    assert.deepEqual(flash, before, 'cancelled: nothing written');
+    fail = true;
+    await writeAnswered(t('p25KeysReplace'));
+    fail = false;
+    await writeAnswered(t('p25KeysReplace')); // failed: asked again
+    assert.deepEqual(kids(), ['1A', '2B'], "the file's keys are in the radio");
+    marks(false, false);
+    await quiet('written once: not asked again');
+
+    app.codeplug.p25Keys = [key(1, 'A')]; // changed here since: sent without a question
+    await quiet('a key deleted here');
+    assert.deepEqual(kids(), ['1A']);
+    app.codeplug.p25Keys = [];
+    await quiet('the last one deleted here');
+    assert.deepEqual(kids(), []);
+
+    setRadio([key(3, 'C')]);
+    const file = fileOf([key(1, 'A')]);
+    await openFile(file);
+    app.codeplug.p25Keys.push(key(4, 'D')); // a key added to the file: the radio's are not dropped unasked
+    await writeAnswered(t('p25KeysKeep'));
+    assert.deepEqual(kids(), ['3C'], 'the radio kept its own');
+    assert.deepEqual(app.codeplug.p25Keys.map((k) => k.kid), [3], 'and they are shown here');
+    marks(true, false);
+
+    await readRadio(); // read, then another radio connected (or another CPS changed this one)
+    setRadio([key(3, 'E')]);
+    await writeAnswered(t('p25KeysReplace'));
+    assert.deepEqual(kids(), ['3C'], 'the same key ID with another key: asked too');
+
+    await openFile(fileOf([])); // a file without keys
+    await quiet('nothing here to choose');
+    assert.deepEqual(kids(), ['3C'], 'the radio keeps its keys');
+}
+
 app.codeplug = new Codeplug(); // New
 markKept('file');
 marks(false, true, 'New: not what the radio has');

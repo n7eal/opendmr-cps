@@ -395,9 +395,10 @@ export class Codeplug {
         this.dstarContacts = DL.readContacts(contactsBlock ?
             img.subarray(contactsBlock.data, contactsBlock.data + contactsBlock.length) : null);
         this.dstarContactsRead = JSON.stringify(this.dstarContacts);
-        const keysBlock = this.findCustomBlock(PK.TYPE);
-        this.p25Keys = PK.read(keysBlock ? img.subarray(keysBlock.data, keysBlock.data + keysBlock.length) : null);
+        this.p25Keys = this.readP25Keys(img);
         this.p25KeysRead = JSON.stringify(this.p25Keys);
+        // the radio's keys as last read from or written to it (PK.signature()); null: a file or a new codeplug
+        this.p25KeysRadioRead = null;
         const tonesBlock = this.findCustomBlock(UT.BLOCK_TYPE);
         this.userTones = UT.read((tonesBlock && tonesBlock.length === UT.BLOCK_LENGTH) ?
             img.subarray(tonesBlock.data, tonesBlock.data + UT.BLOCK_LENGTH) : null);
@@ -723,6 +724,12 @@ export class Codeplug {
     readMicGains(img, settings) {
         const block = this.findCustomBlock(MIC.TYPE, img);
         return MIC.read(block ? img.subarray(block.data, block.data + block.length) : null, settings.get('micDmr'));
+    }
+
+    // The P25 keys in an image
+    readP25Keys(img) {
+        const block = this.findCustomBlock(PK.TYPE, img);
+        return PK.read(block ? img.subarray(block.data, block.data + block.length) : null);
     }
 
     micGainsPending() {

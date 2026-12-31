@@ -6,6 +6,7 @@ import * as MIC from '../codeplug/mic_gains.js';
 import * as ODDB from '../codeplug/oddb.js';
 import {DTMF_DURATIONS_SIZE, EXTRA_OPTIONS, EXTRA_OPTIONS_SIZE, RadioSettings, SETTINGS, SETTINGS_SIZE}
     from '../codeplug/settings.js';
+import * as PK from '../codeplug/p25_keys.js';
 import * as SMS from '../codeplug/sms.js';
 import {validateCodeplug, validationLines} from '../codeplug/validate.js';
 import {localText, t} from '../i18n.js';
@@ -188,6 +189,7 @@ export async function readRadio() {
         await app.link.closeScreen();
         app.radioImage = Uint8Array.from(img);
         app.codeplug = new Codeplug(img);
+        app.codeplug.p25KeysRadioRead = PK.signature(app.codeplug.p25Keys);
         app.selectedChannel = null;
         const now = snapshot(app.codeplug);
         markKept('file', now);
@@ -265,6 +267,11 @@ export async function writeRadio() {
         app.link.forget(); // before the speed probe, whose CRC replies count
         await fixedSpeedUp();
         const onRadio = await radioNow();
+        if (!await askKeys(app.codeplug, onRadio)) {
+            await app.link.closeScreen();
+            status('');
+            return;
+        }
         const target = Uint8Array.from(onRadio);
         const ranges = L.ownedRanges(app.codeplug.channelsPerZone);
         if (app.codeplug.settings.dirty && app.codeplug.settings.valid) { // the radio's settings only when changed here
@@ -302,6 +309,7 @@ export async function writeRadio() {
         const sentDeletes = [...cp.smsDeletes];
         const sent = () => {
             cp.settings.fromFile = false; // answered
+            cp.p25KeysRadioRead = PK.signature(cp.readP25Keys(target));
             cp.customRanges = cp.customRanges.filter((r) => !sentRanges.has(r));
             cp.smsDeletes = cp.smsDeletes.filter((m) => !sentDeletes.includes(m));
             for (const [type, entry] of sentBlocks) {
@@ -370,6 +378,50 @@ export async function writeRadio() {
         progress(0, 0);
         endTransfer();
     }
+}
+
+// The P25 keys. A list changed here since this radio was read or written goes by itself; else (an opened file, a new
+// codeplug, another radio) where the radio (its image) has other keys the user picks a list: the one here replaces the
+// radio's, or the radio's comes here, so what is shown is what the radio has. Before anything of cp is taken for the
+// write: the radio's keys here store it again. false: the write is cancelled
+async function askKeys(cp, image) {
+    const radio = cp.readP25Keys(image);
+    const ours = JSON.parse(cp.p25KeysRead); // as stored for this write
+    const now = PK.signature(radio);
+    if (now === PK.signature(ours)) {
+        return true;
+    }
+    let answer = 'write';
+    if (now !== cp.p25KeysRadioRead) {
+        if (!ours.length && !cp.pendingBlocks.has(PK.TYPE)) {
+            answer = 'keep'; // none here, and none deleted here: nothing to ask
+        } else {
+            await app.link.speedDown(); // as askFileSettings()
+            const kids = new Set(radio.map((k) => k.kid));
+            const mute = [...cp.channels, ...cp.vfos].filter((ch) => ch.mode === 'P25' && ch.p25Key && !kids.has(ch.p25Key));
+            const statusKey = {same: 'p25KeysSame', different: 'p25KeysDifferent', ours: 'p25KeysOurs', radio: 'p25KeysRadio'};
+            answer = await dialog(t('p25KeysAskTitle'), el('div', {},
+                el('p', {}, t('p25KeysAsk')),
+                el('div', {class: 'settings-diff'}, el('table', {class: 'grid'},
+                    el('tbody', {}, PK.compare(ours, radio).map((k) => el('tr', {}, el('td', {}, PK.kidText(k.kid)),
+                        el('td', {}, t(statusKey[k.status]))))))),
+                mute.length ? el('p', {}, t('p25KeysAskMute').replace('{n}', mute.length)) : null),
+            [[t('cancel'), null, 'ghost'], [t('p25KeysKeep'), 'keep'], [t('p25KeysReplace'), 'write', 'primary']]);
+            if (!answer) {
+                return false;
+            }
+            await fixedSpeedUp();
+        }
+    }
+    if (answer === 'keep') {
+        cp.p25Keys = radio;
+        const stored = storeCodeplug();
+        cp.pendingBlocks.delete(PK.TYPE); // the radio has them
+        render();
+        return stored;
+    }
+    cp.pendingBlocks.set(PK.TYPE, {bytes: PK.write(ours), what: 'P25 keys'});
+    return true;
 }
 
 // The settings of an opened file aren't sent by themselves: where they differ from the radio's (target, its image) the

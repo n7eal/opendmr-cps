@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **P25 keys of an opened file reach the radio**: Write radio asks which keys the radio should have when its own are not
+  the ones here (an opened file, another radio). A file's keys were left out without a word, so its encrypted channels
+  had no key on a radio without them; and a key added to a file replaced all the radio's.
+  **打开的文件里的 P25 密钥会写入电台**：电台里的密钥和这里的不同时（打开的文件、换了一台电台），写入电台时会询问用哪一份。
+  以前不写也不提示，电台里没有这些密钥时加密信道就没有密钥；在文件里加一个密钥又会换掉电台里的全部密钥。
 - **A microphone gain for each digital mode** (Radio settings, Sound): DMR, P25, NXDN, YSF, D-STAR and M17, 0 - 20 dB
   each. "Digital mic" is now "DMR mic". Needs a firmware with a gain for each mode: another one uses DMR's for all.
   **每个数字模式各自的话筒增益**（电台设置，声音）：DMR、P25、NXDN、YSF、D-STAR、M17，各 0 - 20 dB。原来的「数字话筒」

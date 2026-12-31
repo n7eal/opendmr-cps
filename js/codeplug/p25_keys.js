@@ -61,3 +61,16 @@ export function randomKey() {
     return [...crypto.getRandomValues(new Uint8Array(KEY_LENGTH))]
         .map((v) => v.toString(16).toUpperCase().padStart(2, '0')).join('');
 }
+
+// A list as a string to compare, whatever its order
+export function signature(list) {
+    return JSON.stringify(list.map(({kid, key}) => [kid, key]).sort((a, b) => a[0] - b[0]));
+}
+
+// Two lists by key ID, in its order: [{kid, status}]: 'same', 'different' (another key with that ID), 'ours', 'radio'
+// (only there)
+export function compare(ours, radio) {
+    const [a, b] = [ours, radio].map((list) => new Map(list.map((k) => [k.kid, k.key])));
+    return [...new Set([...a.keys(), ...b.keys()])].sort((x, y) => x - y).map((kid) => ({kid,
+        status: !b.has(kid) ? 'ours' : !a.has(kid) ? 'radio' : (a.get(kid) === b.get(kid)) ? 'same' : 'different'}));
+}
