@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **D-STAR TX tone** (Radio settings, Sound): Normal, Low cut, Bright or Treble. Needs a firmware with it.
+  **D-STAR 发射音色**（电台设置，声音）：原样、减低音、加高音、高音更多。需要支持的固件。
 - **Dialogs readable in dark mode**: they had light text on a white background.
   **深色模式下的对话框可以看清了**：以前是白底浅色字。
 - **P25 keys of an opened file reach the radio**: Write radio asks which keys the radio should have when its own are not

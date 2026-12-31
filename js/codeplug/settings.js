@@ -113,6 +113,8 @@ export const GROUPS = [
         {id: 'mic_ysf', en: 'YSF TX level', zh: 'YSF发射音量', es: 'Micro YSF', mic: 'ysf', n: [0, 20], f: (v) => `${v}dB`},
         {id: 'mic_dstar', en: 'D-STAR TX level', zh: 'D-STAR发射音量', es: 'Micro D-STAR', mic: 'dstar', n: [0, 20], f: (v) => `${v}dB`},
         {id: 'mic_m17', en: 'M17 TX level', zh: 'M17发射音量', es: 'Micro M17', mic: 'm17', n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'dstarTone', en: 'D-STAR TX tone', zh: 'D-STAR发射音色', es: 'Tono TX D-STAR', mic: 'tone',
+            c: [[0, 'Normal', '原样', 'Normal'], [1, 'Low cut', '减低音', 'Menos graves'], [2, 'Bright', '加高音', 'Brillante'], [3, 'Treble', '高音更多', 'Agudos']]},
         {id: 'micFm', en: 'FM mic', zh: 'FM话筒', es: 'Micro FM', o: 70, s: 1, n: [0, 31], f: (v) => String(v)},
         {id: 'voxThreshold', en: 'VOX threshold', zh: '声控门限', es: 'Umbral VOX', o: 93, s: 1, n: [0, 13], f: (v) => (v ? String(v) : ['Off', '关', 'Desactivado'])},
         {id: 'voxTail', en: 'VOX tail', zh: '声控拖尾', es: 'Retardo VOX', o: 94, s: 1, n: [1, 10], f: (v) => `${(v / 2).toFixed(1)}s`,
@@ -208,7 +210,7 @@ export class RadioSettings {
         }
         const item = BY_ID.get(id);
         if (item.mic) {
-            return this.micGains ? this.micGains[item.mic] : this.get('micDmr');
+            return this.micGains ? this.micGains[item.mic] : item.mic === 'tone' ? 0 : this.get('micDmr');
         }
         let v = this.field(item);
         if (item.b) {
@@ -300,7 +302,7 @@ export class RadioSettings {
 
     // The gains of the modes of mic_gains.js as the radio uses them
     micModes() {
-        return Object.fromEntries(MIC_MODES.map((m) => [m, this.get(`mic_${m}`)]));
+        return {...Object.fromEntries(MIC_MODES.map((m) => [m, this.get(`mic_${m}`)])), tone: this.get('dstarTone')};
     }
 
     applies(item) {
