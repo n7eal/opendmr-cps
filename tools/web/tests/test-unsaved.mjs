@@ -172,6 +172,7 @@ const edits = {
     'the D-STAR settings': (cp) => { cp.dstar.message = 'Hello'; },
     'a theme': (cp) => { cp.themes.builtin[0].hidden = !cp.themes.builtin[0].hidden; },
     'an APRS configuration added': (cp) => { cp.aprsConfigs.push({index: 1, ...newAprsConfig()}); },
+    'a microphone gain': (cp) => { cp.settings.set('mic_p25', cp.settings.get('mic_p25') ? 0 : 5); },
     'the NXDN ID': (cp) => { cp.general.nxdnId = 1234; },
     'a zone added': (cp) => { cp.zones.push({name: 'Zone B', channels: [4]}); },
     'a zone deleted': (cp) => { cp.zones.pop(); },

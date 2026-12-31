@@ -130,7 +130,7 @@ export function setConnected(on) {
 
 /* ---- changes not kept yet ---- */
 
-// The codeplug's data as one string: the records and interface language (recordsPart: what store() puts in the
+// The codeplug's data as one string: the records, interface language and microphone gains (recordsPart: what store() puts in the
 // image), then the settings bytes. Left out: bookkeeping, the pages' table rows, catalog numbers (from the presets, not
 // stored) and raw (bytes this editor neither shows nor changes). A field added later counts until left out here.
 const NOT_DATA = new Set(['img', 'settings', 'customRanges', 'pendingBlocks', 'smsDeletes', 'raw', 'row', 'catalog']);
@@ -152,7 +152,7 @@ export function dataPart(cp) {
 }
 
 export function recordsPart(cp) {
-    return dataPart(cp) + '\n' + cp.settings.language;
+    return dataPart(cp) + '\n' + cp.settings.language + '\n' + JSON.stringify(cp.settings.micModes());
 }
 
 export function settingsPart(img) {

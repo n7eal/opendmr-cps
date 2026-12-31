@@ -2,6 +2,7 @@
 
 import {Codeplug, CustomDataDamaged} from '../codeplug/codeplug.js';
 import * as L from '../codeplug/layout.js';
+import * as MIC from '../codeplug/mic_gains.js';
 import * as ODDB from '../codeplug/oddb.js';
 import {DTMF_DURATIONS_SIZE, EXTRA_OPTIONS, EXTRA_OPTIONS_SIZE, RadioSettings, SETTINGS, SETTINGS_SIZE}
     from '../codeplug/settings.js';
@@ -375,6 +376,9 @@ export async function writeRadio() {
 // user is asked, until a write of that file went through, and those picked go into target. false: the write is cancelled
 async function askFileSettings(cp, target) {
     const radio = new RadioSettings(target);
+    // changed here: on their way already (cp.store()), not asked
+    radio.micGains = cp.pendingBlocks.has(MIC.TYPE) ? {...cp.settings.micGains} : cp.readMicGains(target, radio);
+    const micBefore = JSON.stringify(radio.micGains);
     const differ = cp.settings.fromFile ? cp.settings.fileDifferences(radio) : [];
     if (differ.length) {
         await app.link.speedDown(); // the radio leaves a faster speed by itself after 5 s without a request
@@ -391,6 +395,9 @@ async function askFileSettings(cp, target) {
         }
         if (answer === 'write') {
             differ.forEach((d) => radio.set(d.item.id, d.file));
+            if (JSON.stringify(radio.micGains) !== micBefore) { // a custom data block: placed with the others
+                cp.pendingBlocks.set(MIC.TYPE, {bytes: MIC.write(radio.micGains), what: 'microphone gains'});
+            }
         }
         await fixedSpeedUp();
     }

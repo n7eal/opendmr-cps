@@ -4,6 +4,7 @@
 // read, changed in its bits only, and written back.
 
 import {DTMF_DURATIONS} from './layout.js';
+import {MODES as MIC_MODES} from './mic_gains.js';
 
 export const SETTINGS = 0x604B;
 export const SETTINGS_SIZE = 108;
@@ -25,7 +26,7 @@ const db3 = (v) => `${(2 - v) * 3}dB`;
 
 // An item: o offset, s size (1, 2, 4), b [shift, mask] in that field, signed; c choices [value, en, zh, es], or a number
 // n [min, max] with f(value) -> its label; inv: a bool shown the other way round; when(s): applies; at: the field's
-// base address when not SETTINGS; own: of this one radio, not taken from a file (fileDifferences())
+// base address when not SETTINGS; mic: in the block of mic_gains.js; own: of this one radio, not taken from a file (fileDifferences())
 export const GROUPS = [
     {key: 'general', en: 'General', zh: '通用', es: 'General', items: [
         {id: 'keyLong', en: 'Key long', zh: '长按', es: 'Pulsación larga', o: 103, s: 1, n: [1, 90], f: tenths},
@@ -105,7 +106,13 @@ export const GROUPS = [
             c: [[0, 'None', '无', 'Ninguno'], [1, 'Carrier', '载波', 'Portadora'], [2, 'Talker', '呼叫', 'Llamante'], [3, 'Both', '两者', 'Ambos']], when: (g) => g('prompt') !== 0},
         {id: 'talkerBeep', en: 'Talker beep', zh: '呼叫提示音', es: 'Aviso de llamante', o: 13, s: 1, b: [4, 1],
             c: [[0, 'End only', '仅结束', 'Solo fin'], [1, 'Both', '两者', 'Ambos']], when: (g) => (g('prompt') !== 0) && ((g('rxBeep') & 2) !== 0)},
-        {id: 'micDmr', en: 'Digital mic', zh: '数字话筒', es: 'Micro DMR', o: 69, s: 1, n: [0, 20], f: (v) => `${v}dB`},
+        // DMR's (SSB's too), and all the digital modes' in a firmware without a gain for each
+        {id: 'micDmr', en: 'DMR mic', zh: 'DMR话筒', es: 'Micro DMR', o: 69, s: 1, n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'mic_p25', en: 'P25 mic', zh: 'P25话筒', es: 'Micro P25', mic: 'p25', n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'mic_nxdn', en: 'NXDN mic', zh: 'NXDN话筒', es: 'Micro NXDN', mic: 'nxdn', n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'mic_ysf', en: 'YSF mic', zh: 'YSF话筒', es: 'Micro YSF', mic: 'ysf', n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'mic_dstar', en: 'D-STAR mic', zh: 'D-STAR话筒', es: 'Micro D-STAR', mic: 'dstar', n: [0, 20], f: (v) => `${v}dB`},
+        {id: 'mic_m17', en: 'M17 mic', zh: 'M17话筒', es: 'Micro M17', mic: 'm17', n: [0, 20], f: (v) => `${v}dB`},
         {id: 'micFm', en: 'FM mic', zh: 'FM话筒', es: 'Micro FM', o: 70, s: 1, n: [0, 31], f: (v) => String(v)},
         {id: 'voxThreshold', en: 'VOX threshold', zh: '声控门限', es: 'Umbral VOX', o: 93, s: 1, n: [0, 13], f: (v) => (v ? String(v) : ['Off', '关', 'Desactivado'])},
         {id: 'voxTail', en: 'VOX tail', zh: '声控拖尾', es: 'Retardo VOX', o: 94, s: 1, n: [1, 10], f: (v) => `${(v / 2).toFixed(1)}s`,
@@ -161,6 +168,7 @@ export class RadioSettings {
         this.dtmfDirty = false; // the DTMF timing (written on its own: not in the settings)
         this.extraDirty = false; // OpenDMR's extra options block (written on its own)
         this.languageDirty = false;
+        this.micGains = null; // mic_gains.js, set by who has the custom data; null: no block, all as DMR's
         this.fromFile = false; // of an opened file: a write asks whether they go to the radio
         const item = BY_ID.get('language');
         const v = this.field(item);
@@ -201,6 +209,9 @@ export class RadioSettings {
             return this.language;
         }
         const item = BY_ID.get(id);
+        if (item.mic) {
+            return this.micGains ? this.micGains[item.mic] : this.get('micDmr');
+        }
         let v = this.field(item);
         if (item.b) {
             v = Math.floor(v / (2 ** item.b[0])) & item.b[1];
@@ -230,6 +241,16 @@ export class RadioSettings {
             return;
         }
         const item = BY_ID.get(id);
+        if ((item.mic || id === 'micDmr') && Number(value) !== this.get(id)) {
+            // each its own from the first change on, as the radio's menu: DMR's changed doesn't move the others
+            this.micGains = this.micModes();
+        }
+        if (item.mic) {
+            if (this.micGains) {
+                this.micGains[item.mic] = Number(value);
+            }
+            return;
+        }
         let v = Number(value);
         if (item.b) {
             const [shift, mask] = item.b;
@@ -263,6 +284,11 @@ export class RadioSettings {
             return;
         }
         this.dirty = true;
+    }
+
+    // The gains of the modes of mic_gains.js as the radio uses them
+    micModes() {
+        return Object.fromEntries(MIC_MODES.map((m) => [m, this.get(`mic_${m}`)]));
     }
 
     applies(item) {

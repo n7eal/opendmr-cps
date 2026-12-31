@@ -12,6 +12,7 @@ import * as TH from './themes.js';
 import * as BOOT from './boot_image.js';
 import * as UT from './user_tones.js';
 import * as DL from './dstar_lists.js';
+import * as MIC from './mic_gains.js';
 import * as PK from './p25_keys.js';
 import * as TG from './tg_more.js';
 
@@ -413,6 +414,8 @@ export class Codeplug {
             this.languageRead = this.settings.language;
         }
         this.settings.language = this.languageRead;
+        this.settings.micGains = this.readMicGains(img, this.settings);
+        this.micGainsRead = JSON.stringify(this.settings.micGains);
         this.customRanges = []; // fixed-place bytes store() changed, kept until written (quick texts, APRS)
         // custom data blocks changed, type -> {bytes, what, ifPresent}: placed by type into the radio's own chain when
         // written, as custom_data.c does (the radio adds blocks of its own, so this image's free place may be taken)
@@ -716,6 +719,16 @@ export class Codeplug {
             (this.hadUserTonesBlock || !UT.isEmpty(this.userTones));
     }
 
+    // The digital modes' microphone gains in an image (settings: its RadioSettings); null: no block there
+    readMicGains(img, settings) {
+        const block = this.findCustomBlock(MIC.TYPE, img);
+        return MIC.read(block ? img.subarray(block.data, block.data + block.length) : null, settings.get('micDmr'));
+    }
+
+    micGainsPending() {
+        return JSON.stringify(this.settings.micGains) !== this.micGainsRead;
+    }
+
     findCustomBlock(type, img = this.img, from = L.CUSTOM_DATA + 12) {
         if (new TextDecoder().decode(img.subarray(L.CUSTOM_DATA, L.CUSTOM_DATA + 8)) !== 'OpenGD77') {
             return null;
@@ -873,6 +886,9 @@ export class Codeplug {
         if (JSON.stringify(this.p25Keys) !== this.p25KeysRead) {
             out.push({type: PK.TYPE, length: PK.LENGTH});
         }
+        if (this.micGainsPending()) {
+            out.push({type: MIC.TYPE, length: MIC.LENGTH});
+        }
         if (this.tgMorePending()) {
             out.push({type: TG.TYPE, length: TG.LENGTH});
         }
@@ -935,6 +951,10 @@ export class Codeplug {
         if (JSON.stringify(this.p25Keys) !== this.p25KeysRead) { // the last one deleted: written too, all 0
             this.storeCustomBlock(PK.TYPE, PK.write(this.p25Keys), 'P25 keys');
             this.p25KeysRead = JSON.stringify(this.p25Keys);
+        }
+        if (this.micGainsPending()) { // no block made while none is changed
+            this.storeCustomBlock(MIC.TYPE, MIC.write(this.settings.micGains), 'microphone gains');
+            this.micGainsRead = JSON.stringify(this.settings.micGains);
         }
         if (this.tgMorePending()) { // no block made while no list is longer than 32, unless one was there
             this.storeCustomBlock(TG.TYPE, TG.writeMore(this.rxGroups), 'TG lists over 32');

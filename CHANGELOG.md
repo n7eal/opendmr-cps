@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A microphone gain for each digital mode** (Radio settings, Sound): DMR, P25, NXDN, YSF, D-STAR and M17, 0 - 20 dB
+  each. "Digital mic" is now "DMR mic". Needs a firmware with a gain for each mode: another one uses DMR's for all.
+  **每个数字模式各自的话筒增益**（电台设置，声音）：DMR、P25、NXDN、YSF、D-STAR、M17，各 0 - 20 dB。原来的「数字话筒」
+  改名「DMR话筒」。需要支持的固件：其他固件的所有数字模式都用 DMR 的值。
 - **P25 encryption (AES-256)**: up to 32 keys with their key IDs (General page), and which of them a P25 channel
   transmits with (Channels page, Encryption; CSV column `P25 Key ID`, the ID only). Needs a firmware with P25
   encryption: another one transmits these channels in clear.
