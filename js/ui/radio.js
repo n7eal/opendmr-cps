@@ -4,9 +4,8 @@ import {Codeplug, CustomDataDamaged} from '../codeplug/codeplug.js';
 import * as L from '../codeplug/layout.js';
 import * as MIC from '../codeplug/mic_gains.js';
 import * as ODDB from '../codeplug/oddb.js';
-import {DTMF_DURATIONS_SIZE, EXTRA_OPTIONS, EXTRA_OPTIONS_SIZE, RadioSettings, SETTINGS, SETTINGS_SIZE}
-    from '../codeplug/settings.js';
 import * as PK from '../codeplug/p25_keys.js';
+import {EXTRA_OPTIONS, EXTRA_OPTIONS_SIZE, RadioSettings} from '../codeplug/settings.js';
 import * as SMS from '../codeplug/sms.js';
 import {validateCodeplug, validationLines} from '../codeplug/validate.js';
 import {localText, t} from '../i18n.js';
@@ -274,20 +273,12 @@ export async function writeRadio() {
         }
         const target = Uint8Array.from(onRadio);
         const ranges = L.ownedRanges(app.codeplug.channelsPerZone);
-        if (app.codeplug.settings.dirty && app.codeplug.settings.valid) { // the radio's settings only when changed here
-            ranges.push([SETTINGS, SETTINGS + SETTINGS_SIZE]);
-        }
-        if (app.codeplug.settings.dtmfDirty) { // the DTMF timing: else as the radio has it
-            ranges.push([L.DTMF_DURATIONS, L.DTMF_DURATIONS + DTMF_DURATIONS_SIZE]);
-        }
-        if (app.codeplug.settings.extraDirty && app.codeplug.settings.extraValid) { // OpenDMR's extra options
-            ranges.push([EXTRA_OPTIONS, EXTRA_OPTIONS + EXTRA_OPTIONS_SIZE]);
-        }
         const cp = app.codeplug;
         ranges.push(...cp.customRanges); // the quick texts, the APRS configurations, when changed
         for (const [a, b] of ranges) {
             target.set(cp.img.subarray(a, b), a);
         }
+        cp.settings.applyChanges(target); // the radio's settings: the ones changed here only
         if (!await askFileSettings(cp, target)) {
             await app.link.closeScreen();
             status('');
@@ -325,6 +316,12 @@ export async function writeRadio() {
                 target[m.at] = 0;
             }
         }
+        // OpenDMR's extra options: the radio keeps its own in a sector written (extra_options_keep_block()), so the
+        // sector goes with those and the options by a command after it
+        const optionsAt = [EXTRA_OPTIONS, EXTRA_OPTIONS + EXTRA_OPTIONS_SIZE];
+        const options = target.slice(...optionsAt);
+        const optionsChanged = options.some((v, i) => v !== onRadio[EXTRA_OPTIONS + i]);
+        target.set(onRadio.subarray(...optionsAt), EXTRA_OPTIONS);
         const sectors = [];
         for (const r of L.REGIONS) {
             for (let s = r.start / L.SECTOR; s < r.end / L.SECTOR; s++) {
@@ -339,7 +336,7 @@ export async function writeRadio() {
         const custom = (s) => (s * L.SECTOR >= L.CUSTOM_DATA) && (s * L.SECTOR < L.CUSTOM_DATA_END);
         sectors.sort((a, b) => ((custom(a) && custom(b)) ? b - a : a - b));
         app.radioImage = onRadio;
-        if (sectors.length === 0) {
+        if (sectors.length === 0 && !optionsChanged) {
             sent();
             markKept('radio', sending);
             await app.link.speedDown();
@@ -358,6 +355,9 @@ export async function writeRadio() {
                 await app.link.writeSector(sectors[i], data);
             }
             progress(i + 1, sectors.length);
+        }
+        if (optionsChanged) {
+            await writeOptions(target, options);
         }
         writing = false;
         app.radioImage = target; // what the radio has now
@@ -422,6 +422,17 @@ async function askKeys(cp, image) {
     }
     cp.pendingBlocks.set(PK.TYPE, {bytes: PK.write(ours), what: 'P25 keys'});
     return true;
+}
+
+// The extra options into the radio's flash and into target, its image; read back with the sector's CRC
+async function writeOptions(target, options) {
+    const hex = Array.from(options, (v) => v.toString(16).padStart(2, '0')).join('');
+    await app.link.textCommand(`flash write 0x${EXTRA_OPTIONS.toString(16)} ${hex}`);
+    target.set(options, EXTRA_OPTIONS);
+    const a = EXTRA_OPTIONS - (EXTRA_OPTIONS % L.SECTOR);
+    if (app.link.crcs && (await app.link.sectorCrc(a)) !== ODDB.crc32(target.subarray(a, a + L.SECTOR))) {
+        throw new Error('options read back different');
+    }
 }
 
 // The settings of an opened file aren't sent by themselves: where they differ from the radio's (target, its image) the

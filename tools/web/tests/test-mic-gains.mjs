@@ -29,7 +29,7 @@ const block = (cp) => {
 { // one changed: the others stay
     const cp = make(13);
     cp.settings.set('mic_p25', '4');
-    assert.equal(cp.settings.dirty, false, 'the settings themselves are not changed');
+    assert.equal(cp.settings.changed.size, 0, 'the settings themselves are not changed');
     cp.settings.set('micDmr', 16);
     cp.store();
     assert.deepEqual(block(cp), [1, 4, 13, 13, 13, 13, 0, 0]);
