@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Dialogs readable in dark mode**: they had light text on a white background.
+  **深色模式下的对话框可以看清了**：以前是白底浅色字。
 - **P25 keys of an opened file reach the radio**: Write radio asks which keys the radio should have when its own are not
   the ones here (an opened file, another radio). A file's keys were left out without a word, so its encrypted channels
   had no key on a radio without them; and a key added to a file replaced all the radio's.
