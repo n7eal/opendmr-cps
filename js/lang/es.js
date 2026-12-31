@@ -295,7 +295,7 @@ export const LANG = {
         p25KeysDifferent: 'Claves distintas',
         p25KeysOurs: 'Solo aquí',
         p25KeysRadio: 'Solo en la radio',
-        p25KeysAskMute: 'Con las claves de la radio, {n} canales de aquí no tienen clave y no transmitirán.',
+        p25KeysAskMute: 'Con las claves de la radio, los canales de aquí sin clave no transmitirán: {n}.',
         p25KeysKeep: 'Conservar las de la radio',
         p25KeysReplace: 'Reemplazar por estas',
         p25KeyId: 'ID de clave',
