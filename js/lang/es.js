@@ -89,6 +89,7 @@ export const LANG = {
         csvExportButton: 'Exportar CSV',
         csvImport: 'Importar CSV (formato OpenGD77)',
         csvFiles: 'Archivos: ',
+        csvRadioFoundry: 'Archivos de RadioFoundry: primero se convierten, y lo que no tiene sitio en OpenDMR se muestra después de importar.',
         csvReplaceHelp: 'Reemplazar: cada lista en los archivos (canales, zonas, contactos, listas TG, APRS) reemplaza completamente la actual, conservando los números de canal del archivo. Igual que «Import» en OpenGD77 CPS.',
         csvAppendHelp: 'Añadir: los canales se agregan después de los existentes (sin usar los números del archivo); las zonas, contactos, listas TG y configuraciones APRS con el mismo nombre se reemplazan, y las demás se añaden. Igual que «Append» en OpenGD77 CPS.',
         csvReplace: 'Reemplazar',

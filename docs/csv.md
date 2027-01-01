@@ -30,6 +30,7 @@
 - 引用都按**名称**：信道的 Contact / TG List / APRS，TG 列表里的联系人，区域里的信道。找不到的名称会提示并留空。
 - 有错误（比如频率不在电台的频段里）时什么都不改，并列出每个错误的文件和行号；提示（比如名称太长被截断）不影响导入。
 - DTMF.csv 不导入。
+- **RadioFoundry 的 CSV 文件**（及其分支的）会自动识别并转换，OpenDMR 里没有对应设置的内容会列出。也有单独的转换网页 [radiofoundry-converter.html](../radiofoundry-converter.html)，下载后用浏览器打开。
 
 两种方式（和 OpenGD77 CPS 一样）：
 
@@ -73,6 +74,7 @@
 | DG-ID | **OpenDMR**：YSF 的 DG-ID，0 - 99，空 = 0（发射用；接收不过滤） |
 | P25 Trunk | **OpenDMR**：P25 信道是集群的控制信道（Yes / No，空 = No）：电台跟随它的话音信道分配，不在它上面发射；别的模式留空 |
 | D-STAR Repeater | **OpenDMR**：D-STAR 信道经中继 / 热点（Yes / No，空 = No：直通）；中继的呼号和模块在“常规”页的 D-STAR 里 |
+| D-STAR RPT1 | **OpenDMR**：D-STAR Repeater = Yes 的信道用的中继 / 热点，呼号加模块（`N0CALL B`），D-STAR 中继列表里没有时自动加入；空 = D-STAR 设置里的那个 |
 | P25 Key ID | **OpenDMR**：P25 信道发射用的 AES-256 密钥的 ID，1 – 65535（也可写十六进制 `0x04D2`），`None`：明话；别的模式留空。CSV 文件里没有密钥本身：密钥在常规页。没有这一列的文件不改变信道原有的密钥（替换时） |
 
 `Yes / No` 的列也接受 `True / False`、`1 / 0`。

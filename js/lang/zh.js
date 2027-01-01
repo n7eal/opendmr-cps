@@ -89,6 +89,7 @@ export const LANG = {
         csvExportButton: '导出 CSV',
         csvImport: '导入 CSV（OpenGD77 格式）',
         csvFiles: '文件：',
+        csvRadioFoundry: 'RadioFoundry 的文件：先自动转换，OpenDMR 里没有对应设置的内容会在导入后列出。',
         csvReplaceHelp: '替换：文件里有的表（信道、区域、联系人、TG 列表、APRS）整个换成文件的内容，信道号按文件。和 OpenGD77 CPS 的「Import」一样。',
         csvAppendHelp: '追加：信道加在现有信道后面（不用文件的信道号）；同名的区域、联系人、TG 列表、APRS 配置被替换，其他的新增。和 OpenGD77 CPS 的「Append」一样。',
         csvReplace: '替换',

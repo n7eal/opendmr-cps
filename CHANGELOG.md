@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **RadioFoundry's CSV files import** (and its forks'): Import CSV recognises and converts them, and lists what OpenDMR
+  has no place for. Also as a page of its own, `radiofoundry-converter.html`.
+  **可以导入 RadioFoundry 的 CSV 文件**（及其分支的）：自动识别并转换，没有对应设置的内容会列出。另有单独的网页
+  `radiofoundry-converter.html`。
+- **CSV: a D-STAR channel's own repeater** (column `D-STAR RPT1`): it was lost in an export and import.
+  **CSV：D-STAR 信道自己的中继**（`D-STAR RPT1` 列）：以前导出再导入会丢失。
 - **D-STAR TX tone** (Radio settings, Sound): Normal, Low cut, Bright or Treble. Needs a firmware with it.
   **D-STAR 发射音色**（电台设置，声音）：原样、减低音、加高音、高音更多。需要支持的固件。
 - **Dialogs readable in dark mode**: they had light text on a white background.
