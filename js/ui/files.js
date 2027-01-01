@@ -3,6 +3,7 @@
 import {Codeplug} from '../codeplug/codeplug.js';
 import * as CSV from '../codeplug/csv.js';
 import * as L from '../codeplug/layout.js';
+import {convertRadioFoundry, isRadioFoundry, noteText} from '../codeplug/radiofoundry.js';
 import {isZip, makeZip, readZip} from '../codeplug/zip.js';
 import {t} from '../i18n.js';
 import {dialog, download, el, toast} from './dom.js';
@@ -50,7 +51,7 @@ export function exportCsv() {
 }
 
 export async function importCsv(fileList) {
-    const files = [];
+    let files = [];
     try {
         for (const f of fileList) {
             const bytes = new Uint8Array(await f.arrayBuffer());
@@ -69,8 +70,16 @@ export async function importCsv(fileList) {
         return;
     }
     const names = files.map((f) => f.name).join(', ') || '—';
+    let notes = [];
+    const foreign = isRadioFoundry(files);
+    if (foreign) {
+        const converted = convertRadioFoundry(files);
+        files = converted.files;
+        notes = converted.notes.map(noteText);
+    }
     const mode = await dialog(t('csvImport'), el('div', {},
         el('p', {}, t('csvFiles') + names),
+        foreign ? el('p', {}, t('csvRadioFoundry')) : null,
         el('p', {class: 'muted'}, t('csvReplaceHelp')),
         el('p', {class: 'muted'}, t('csvAppendHelp'))),
     [[t('cancel'), null, 'ghost'], [t('csvAppend'), 'append'], [t('csvReplace'), 'replace', 'primary']]);
@@ -88,7 +97,7 @@ export async function importCsv(fileList) {
     app.selectedChannel = null;
     render();
     const summary = Object.entries(report.counts).map(([k, n]) => `${CSV.FILES[k]}: ${n}`).join(' · ');
-    const lines = [...report.errors, ...report.warnings];
+    const lines = [...report.errors, ...notes, ...report.warnings];
     if (!lines.length) {
         toast(t('csvImported') + ' ' + summary, 6000);
         return;

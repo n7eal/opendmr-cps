@@ -34,6 +34,9 @@ one). Some of them are enough, Channels.csv alone for one.
 - With an error (a frequency outside the radio's bands, for one) nothing changes, and each error is listed with its
   file and line; warnings (a name cut to fit, for one) do not stop the import.
 - DTMF.csv is not imported.
+- **RadioFoundry's CSV files** (its Codeplug Editor's export, and its forks') are recognised and converted; what has no
+  place in OpenDMR is listed. The same as a page of its own, which makes a zip in the format here, is
+  [radiofoundry-converter.html](../radiofoundry-converter.html): download it and open it in a browser.
 
 Two ways, as in the OpenGD77 CPS:
 
@@ -79,6 +82,7 @@ The first 28 are the OpenGD77 ones, the last 4 OpenDMR's.
 | P25 Trunk | **OpenDMR**: the P25 channel is a trunked system's control channel (Yes / No, empty = No): the radio follows its voice channel grants and never transmits on it; empty in other modes |
 | D-STAR Repeater | **OpenDMR**: a D-STAR channel goes via a repeater or hotspot (Yes / No, empty = No: simplex); the repeater's callsign and module are in D-STAR on the General page |
 | P25 Key ID | **OpenDMR**: the ID of the AES-256 key a P25 channel transmits with, 1 – 65535 (hex as `0x04D2` too), `None`: in clear; empty in other modes. The keys themselves are never in a CSV file: they are on the General page. A file without this column leaves a channel's key as it is (Replace) |
+| D-STAR RPT1 | **OpenDMR**: the repeater or hotspot of a D-STAR channel with D-STAR Repeater = Yes, callsign and module (`N0CALL B`), added to the D-STAR repeater list when it is not there; empty: the one of the D-STAR settings |
 
 `Yes / No` columns also take `True / False`, `1 / 0`.
 

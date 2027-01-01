@@ -1,7 +1,7 @@
 // The codeplug as CSV files, in the OpenGD77 CPS's format (its File > CSV export: Channels.csv, Zones.csv,
 // Contacts.csv, TG_Lists.csv, APRS.csv; the same headers and values), so its files import here as they are, and a list
 // from another CPS can be edited into them by hand or in a spreadsheet. What OpenDMR has more is in columns added at
-// the end of Channels.csv (NAC, Step, Force DMO, RAN, CAN, DG-ID, P25 Trunk, D-STAR Repeater, NXDN Rate, YSF Voice, P25 Key ID) and in more Channel Type
+// the end of Channels.csv (NAC, Step, Force DMO, RAN, CAN, DG-ID, P25 Trunk, D-STAR Repeater, NXDN Rate, YSF Voice, D-STAR RPT1, P25 Key ID) and in more Channel Type
 // values (AM, USB, LSB, P25, NXDN, M17, YSF, D-STAR, TETRA).
 // docs/csv.md describes the files.
 //
@@ -19,6 +19,7 @@ import {MODES, POWER_LEVELS, STEPS_HZ, P25_NAC_DEFAULT, NXDN_RAN_DEFAULT, NXDN_R
 import * as L from './layout.js';
 import * as TG from './tg_more.js';
 import * as PK from './p25_keys.js';
+import {REPEATERS_MAX, repeaterUsable} from './dstar_lists.js';
 import * as gb from '../gb2312.js';
 
 export const FILES = {
@@ -45,7 +46,7 @@ function quote(v) {
     return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
-function csvText(rows) {
+export function csvText(rows) {
     return '﻿' + rows.map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n'; // the BOM: Excel reads UTF-8
 }
 
@@ -136,7 +137,8 @@ const CHANNEL_HEADER = ['Channel Number', 'Channel Name', 'Channel Type', 'Rx Fr
     'Bandwidth (kHz)', 'Colour Code', 'Timeslot', 'Contact', 'TG List', 'DMR ID', 'TS1_TA_Tx', 'TS2_TA_Tx ID',
     'RX Tone', 'TX Tone', 'Squelch', 'Power', 'Rx Only', 'Zone Skip', 'All Skip', 'TOT', 'VOX', 'No Beep', 'No Eco',
     'APRS', 'Latitude', 'Longitude', 'Use Location',
-    'NAC', 'Step (kHz)', 'Force DMO', 'RAN', 'CAN', 'DG-ID', 'P25 Trunk', 'D-STAR Repeater', 'NXDN Rate', 'YSF Voice', 'P25 Key ID']; // OpenDMR's
+    'NAC', 'Step (kHz)', 'Force DMO', 'RAN', 'CAN', 'DG-ID', 'P25 Trunk', 'D-STAR Repeater', 'NXDN Rate', 'YSF Voice',
+    'D-STAR RPT1', 'P25 Key ID']; // OpenDMR's
 
 function squelchText(sql) {
     if (sql === 0) {
@@ -147,6 +149,9 @@ function squelchText(sql) {
     }
     return sql > 20 ? 'Closed' : `${(sql - 1) * 5}%`;
 }
+
+// A repeater of the D-STAR list as RPT1 is written: the callsign, its module the last letter ("N0CALL B")
+const rpt1Text = (r) => (repeaterUsable(r) ? `${r.call} ${r.module}` : '');
 
 function channelRow(ch, cp) {
     const analog = ANALOG.includes(ch.mode);
@@ -177,6 +182,7 @@ function channelRow(ch, cp) {
         ch.mode === 'D-STAR' ? yesNo(ch.dstarRepeater) : '',
         ch.mode === 'NXDN' ? (ch.nxdn96 ? '96' : '48') : '',
         ch.mode === 'YSF' ? (ch.ysfVw ? 'VW' : 'DN') : '',
+        ch.mode === 'D-STAR' ? rpt1Text(cp.dstarRepeaters[(ch.dstarRepeaterNumber || 0) - 1]) : '',
         ch.mode === 'P25' ? (ch.p25Key || 'None') : '', // the ID only: no key goes into a CSV file
     ];
 }
@@ -585,6 +591,7 @@ export function importCsv(cp, files, {replace = false, newChannel}) {
     const vfos = cp.vfos.map(kept);
     let channels = cp.channels.map(kept);
     let imported = [];
+    const dstarRepeaters = cp.dstarRepeaters.map((r) => ({...r})); // the channels' repeaters join the list
     if (tables.channels) {
         const rows = tables.channels.rows;
         const taken = new Set(replace ? [] : cp.channels.map((c) => c.number));
@@ -712,6 +719,24 @@ export function importCsv(cp, files, {replace = false, newChannel}) {
             ch.dgid = dgid === '' ? 0 : number(dgid, 0, YSF_DGID_MAX);
             ch.p25Trunk = (ch.mode === 'P25') && bool(r.cell('P25 Trunk'));
             ch.dstarRepeater = (ch.mode === 'D-STAR') && bool(r.cell('D-STAR Repeater'));
+            const rpt1 = r.cell('D-STAR RPT1').toUpperCase();
+            if (ch.dstarRepeater && rpt1 !== '') {
+                const m = /^([A-Z0-9/]{3,7})\s+([A-Z])$/.exec(rpt1);
+                if (!m) {
+                    fail(`D-STAR RPT1 "${rpt1}" is not a callsign and a module ("N0CALL B")`);
+                }
+                let at = dstarRepeaters.findIndex((d) => d.call === m[1] && d.module === m[2]);
+                if (at < 0) {
+                    at = dstarRepeaters.findIndex((d) => !d.call && !d.module);
+                    if (at >= 0) {
+                        dstarRepeaters[at] = {call: m[1], module: m[2]};
+                    }
+                }
+                if (at < 0) {
+                    ctx.warn(`the D-STAR repeater list is full (${REPEATERS_MAX}), "${rpt1}" not added: the channel uses the repeater of the D-STAR settings`);
+                }
+                ch.dstarRepeaterNumber = at + 1;
+            }
             ch.nxdn96 = (ch.mode === 'NXDN') && (r.cell('NXDN Rate').trim() === '96'); // '48' or missing: NXDN48
             ch.ysfVw = (ch.mode === 'YSF') && (r.cell('YSF Voice').trim().toUpperCase() === 'VW'); // 'DN' or missing: DN
             const kid = r.cell('P25 Key ID');
@@ -795,6 +820,7 @@ export function importCsv(cp, files, {replace = false, newChannel}) {
         return report;
     }
     cp.channels = channels;
+    cp.dstarRepeaters = dstarRepeaters;
     cp.vfos = vfos;
     cp.zones = zones;
     cp.contacts = contacts.sort((a, b) => a.index - b.index);

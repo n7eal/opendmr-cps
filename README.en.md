@@ -20,7 +20,8 @@ Current version **13.11** ([changelog](CHANGELOG.md)).
 - Reads and writes the radio over the programming cable; a write changes only what was edited, the radio's other
   settings stay as they are
 - CSV import / export in the OpenGD77 CPS's format (channels, zones, contacts, TG lists, APRS): OpenGD77's CSV files
-  import as they are, a channel list from another CPS edited into this format too ([how](docs/csv.en.md))
+  import as they are, a channel list from another CPS edited into this format too ([how](docs/csv.en.md));
+  RadioFoundry's CSV files are converted, here or with [radiofoundry-converter.html](radiofoundry-converter.html)
 - Radio themes: your own colours, the built-in ones recoloured or hidden, previewed on the radio's own screens
   (OpenDMR 0.6.0 and later)
 - Interface languages: the languages of the OpenDMR zip's languages folder (Chinese, Spanish, ...) and the

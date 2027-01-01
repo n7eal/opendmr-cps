@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RadioFoundry to OpenDMR</title>
+<link rel="stylesheet" href="css/converter.css">
+</head>
+<body>
+<header>
+    <h1>RadioFoundry to OpenDMR</h1>
+    <p>Converts the CSV files you export from RadioFoundry, or one of its forks, into a file the OpenDMR CPS can import.
+        Everything happens in this page: nothing is uploaded.</p>
+</header>
+<main>
+    <label id="drop" for="pick">
+        <strong>Choose the RadioFoundry zip or CSV files</strong>
+        <span id="chosen">or drop them here</span>
+        <input type="file" id="pick" accept=".zip,.csv" multiple>
+    </label>
+    <p id="problem" role="alert" hidden></p>
+    <div id="result" hidden>
+        <section class="get">
+            <div>
+                <h2 id="summary" aria-live="polite"></h2>
+                <p>In the OpenDMR CPS, choose Import CSV and pick this zip. Replace uses these lists in place of yours; Append adds to them.</p>
+            </div>
+            <button type="button" id="save">Download for OpenDMR</button>
+        </section>
+        <section id="errorBox" hidden>
+            <h2>Fix these first</h2>
+            <p>The OpenDMR CPS would refuse the files because of these lines.</p>
+            <ul id="errors"></ul>
+        </section>
+        <section id="noteBox">
+            <h2>Check these</h2>
+            <ul id="notes"></ul>
+        </section>
+        <section id="powerBox">
+            <h2>Transmit power</h2>
+            <p>The two firmwares have different power steps. Change any that you want higher or lower.</p>
+            <div id="powers"></div>
+        </section>
+        <section id="channelBox">
+            <h2>Channels</h2>
+            <div class="scroll"><table>
+                <thead><tr><th>No.</th><th>Name</th><th>Type</th><th>Receive</th><th>Transmit</th><th>Power</th><th>Contact</th></tr></thead>
+                <tbody id="channels"></tbody>
+            </table></div>
+        </section>
+    </div>
+</main>
+<script type="module" src="js/converter.js"></script>
+</body>
+</html>
