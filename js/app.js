@@ -85,7 +85,14 @@ const flasherView = createFlasher({
 /* ---- start ---- */
 
 function init() {
-    document.querySelector('.side-foot').textContent = 'OpenDMR CPS · v' + VERSION;
+    const foot = document.querySelector('.side-foot');
+    foot.textContent = 'OpenDMR CPS · v' + VERSION;
+    if (location.hostname.endsWith('.github.io')) { // the converter page is next to this one there
+        const a = document.createElement('a');
+        a.href = 'radiofoundry-converter.html';
+        a.textContent = 'RadioFoundry → OpenDMR';
+        foot.append(document.createElement('br'), a);
+    }
     applyIcons();
     applyTexts();
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {

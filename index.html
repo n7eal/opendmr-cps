@@ -99,6 +99,10 @@ if (location.protocol === 'file:') {
         'index.html is the source and does not run from disk.<br>Abra <b>opendmr-cps.html</b> en este mismo directorio ' +
         '(o ejecute start.bat): index.html es el código fuente y no funciona directamente desde el disco.</div>');
 }
+// on GitHub Pages neither (js/lang/index.js is made by serve.py / build.py): the built page instead
+if (location.hostname.endsWith('.github.io')) {
+    location.replace('opendmr-cps.html');
+}
 </script>
 <script type="module" src="js/app.js"></script>
 </body>
