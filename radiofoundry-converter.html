@@ -2941,6 +2941,40 @@ class Codeplug {
         }
     }
 
+    // The custom data blocks that are part of the codeplug's records, where the radio (its image) has others: they go
+    // with the channels, which refer to them, though nothing was changed here (an opened file, another radio). A block
+    // this codeplug doesn't have, or an empty list, leaves the radio's (one emptied here is pending). After store()
+    // fromFile: the D-STAR settings and the NXDN ID as well; of a codeplug read from a radio only when changed here, as
+    // the radio changes those by itself
+    queueRecordBlocks(image, fromFile) {
+        const bytes = (type, img) => {
+            const block = this.findCustomBlock(type, img);
+            return block ? img.slice(block.data, block.data + block.length) : null;
+        };
+        const queue = (type, ours, what) => {
+            const radio = bytes(type, image);
+            if (!this.pendingBlocks.has(type) && ours && !(radio && radio.length === ours.length && radio.every((v, i) => v === ours[i]))) {
+                this.pendingBlocks.set(type, {bytes: ours, what});
+            }
+        };
+        if (this.dstarRepeaters.some((r) => r.call)) {
+            queue(DL.REPEATERS_TYPE, bytes(DL.REPEATERS_TYPE, this.img), 'D-STAR repeaters');
+        }
+        if (this.dstarContacts.length) {
+            queue(DL.CONTACTS_TYPE, bytes(DL.CONTACTS_TYPE, this.img), 'D-STAR contacts');
+        }
+        if (fromFile) {
+            queue(DSTAR_BLOCK_TYPE, bytes(DSTAR_BLOCK_TYPE, this.img), 'D-STAR settings');
+            if (this.general.nxdnId) {
+                queue(NXDN_ID_BLOCK_TYPE, bytes(NXDN_ID_BLOCK_TYPE, this.img), 'NXDN ID');
+            }
+        }
+        // the lists' first 32 contacts are written as they are here: the others, or none, with them
+        if (TG.signature(this.rxGroups) !== '[]' || this.findCustomBlock(TG.TYPE, image)) {
+            queue(TG.TYPE, TG.writeMore(this.rxGroups), 'TG lists over 32');
+        }
+    }
+
     // The blocks changed here, into image: the radio's custom data as it is now. CustomDataDamaged (image unchanged)
     // when its chain is broken where a block needs a new place, unless that break is at clearAt (the user agreed)
     applyCustomBlocks(image, clearAt = -1) {

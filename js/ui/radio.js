@@ -287,6 +287,7 @@ export async function writeRadio() {
         // what this write sends: the records as last stored (a Save file meanwhile stores them again), the settings as
         // the radio will have them; an edit made from here on stays marked
         const sending = lastStored() + '\n' + settingsPart(target);
+        cp.queueRecordBlocks(onRadio, cp.settings.fromFile);
         if (!applyCustomBlocks(cp, target)) {
             await app.link.speedDown();
             await app.link.closeScreen();

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The D-STAR repeaters and contacts of an opened file reach the radio** (also the D-STAR settings, the NXDN ID and TG
+  lists over 32): only the ones changed after opening it were written, so its D-STAR channels pointed at repeaters the
+  radio did not have and went out without the repeater flag.
+  **打开的文件里的 D-STAR 中继和联系人会写入电台**（D-STAR 设置、NXDN ID、超过 32 个的 TG 列表也是）：以前只写打开后改过的，
+  D-STAR 信道指向电台里没有的中继，发射时没有中继标志。
 - **RadioFoundry's CSV files import** (and its forks'): Import CSV recognises and converts them, and lists what OpenDMR
   has no place for. Also as a page of its own, `radiofoundry-converter.html`.
   **可以导入 RadioFoundry 的 CSV 文件**（及其分支的）：自动识别并转换，没有对应设置的内容会列出。另有单独的网页
